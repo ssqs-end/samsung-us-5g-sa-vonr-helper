@@ -1,0 +1,11 @@
+# Local binaries & runtime artifacts (never commit)
+platform-tools/
+diag_*/
+*.exe
+*.dll
+*.zip
+*.log
+*.xml
+*.tmp
+.DS_Store
+Thumbs.db
