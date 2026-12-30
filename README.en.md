@@ -43,12 +43,13 @@ Safety guardrails:
 ### Prerequisites
 
 1. **Windows PC** (PowerShell 5.1+) and a USB data cable.
-2. **[Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools)**: extract to `platform-tools\` in the repo root (`platform-tools\adb.exe`), or add `adb` to `PATH`.
-3. **[Samsung Android USB Driver](https://developer.samsung.com/android-usb-driver)**: install the official driver.
+2. **[Samsung Android USB Driver](https://developer.samsung.com/android-usb-driver)**: install the official driver.
+3. **Download**: grab **`*-portable-with-adb.zip`** from [Releases](https://github.com/ssqs-end/samsung-us-5g-sa-vonr-helper/releases) (bundles official `Google LLC`-signed `platform-tools` + `NOTICE.txt`, ready out of the box).  
+   *If you use the slim source zip without `adb.exe`, the scripts will automatically download and verify official `platform-tools` from `dl.google.com` on first run.*
 4. **On your phone**:
    - Turn off **Auto Blocker** (*Settings -> Security and privacy -> Auto Blocker*).
    - Enable **USB Debugging** and authorize your PC.
-   - Dial `*#0011#` to check if your target SIM is **`[1] SIM1`** (`-Stack 1`) or **`[2] SIM2`** (`-Stack 2`). With an active eSIM, the physical SIM is often on `SIM2 / Stack 2`.
+   - *Tip: `一键启动.cmd` automatically detects which SIM slot holds your `460` carrier card; you can also verify manually via `*#0011#` (`SIM1` = `-Stack 1`, `SIM2` = `-Stack 2`).*
 
 ### Step 1: Unblock `*#27663368378#` (one-time)
 
@@ -68,10 +69,11 @@ Dial `*#27663368378#` in the stock Samsung Phone app first:
 
 Keep the phone **unlocked and awake** and **do not touch the screen** while it runs (~1 minute).
 
-**Option A: Double-click `.cmd` launchers**
-1. Run `01-dryrun-probe.cmd` (read-only DryRun, changes nothing) and verify every `[OK]` stack check passes.
-2. Run `02-apply-5g-sa-vonr.cmd`, pick Stack (`1` or `2`) and VoNR (`Y`/`N`), type `YES`, and let the phone reboot.
-3. Run `03-readonly-diag.cmd` anytime to export a redacted read-only diagnostic folder (`diag_*`).
+**Option A: Interactive launcher (easiest)**
+Double-click **`一键启动.cmd`** (Chinese interactive menu with automatic SIM stack detection):
+- Choose **`3`** for a read-only DryRun probe first;
+- Choose **`1`** for **5G SA + VoNR** (or **`2`** for 5G SA only), type `YES`, and let it reboot.
+- Individual launchers (`01-dryrun-probe.cmd`, `02-apply-5g-sa-vonr.cmd`, `03-readonly-diag.cmd`) also remain available.
 
 **Option B: PowerShell CLI**
 ```powershell

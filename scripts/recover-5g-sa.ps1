@@ -23,24 +23,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# 自动查找 adb：参数 > 仓库根目录 platform-tools\adb.exe > 同目录 platform-tools\adb.exe > PATH 中的 adb
-if (-not $Adb) {
-    $repoRoot = Split-Path $PSScriptRoot -Parent
-    $candidates = @(
-        (Join-Path $repoRoot 'platform-tools\adb.exe'),
-        (Join-Path $PSScriptRoot 'platform-tools\adb.exe')
-    )
-    foreach ($c in $candidates) {
-        if (Test-Path -LiteralPath $c) { $Adb = $c; break }
-    }
-    if (-not $Adb) {
-        $cmd = Get-Command adb -ErrorAction SilentlyContinue
-        if ($cmd) { $Adb = $cmd.Source }
-    }
-}
-if (-not $Adb -or -not (Test-Path -LiteralPath $Adb)) {
-    throw "未找到 adb.exe！请从 Google 官方下载 platform-tools 解压到仓库根目录 platform-tools\ 下，或通过 -Adb 指定路径。"
-}
+. (Join-Path $PSScriptRoot 'ensure-adb.ps1')
+$Adb = Resolve-OrDownloadAdb -CustomAdb $Adb -RepoRoot (Split-Path $PSScriptRoot -Parent)
 
 $script:Serial = $null
 $script:RemoteXml = '/data/local/tmp/samsung_sm_ui.xml'

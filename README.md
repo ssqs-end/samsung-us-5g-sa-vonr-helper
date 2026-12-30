@@ -43,12 +43,13 @@ English version available [here](README.en.md).
 ### 准备环境
 
 1. **Windows 电脑**（PowerShell 5.1+）与数据线。
-2. **[Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools)**：下载解压到本仓库根目录的 `platform-tools\`（确保 `platform-tools\adb.exe` 存在），或将 `adb` 加入 `PATH`。
-3. **[Samsung Android USB Driver](https://developer.samsung.com/android-usb-driver)**：下载安装官方驱动。
+2. **[Samsung Android USB Driver](https://developer.samsung.com/android-usb-driver)**：下载安装三星官方驱动。
+3. **下载本工具**：直接到 [Releases](https://github.com/ssqs-end/samsung-us-5g-sa-vonr-helper/releases) 下载 **`portable-with-adb.zip`**（已内置校验过 `Google LLC` 签名的官方 `platform-tools`，解压即用，无需另下 ADB）。  
+   *如果只下了精简源码包，脚本也会在缺少 `adb.exe` 时自动从 Google 官方下载并验签。*
 4. **手机端**：
    - 关闭「自动拦截程序（Auto Blocker）」（设置 -> 安全和隐私 -> 自动拦截程序）。
-   - 开启 **USB 调试** 并授权本机电脑。
-   - 拨 `*#0011#` 确认国内卡在 **`[1] SIM1`**（对应 `-Stack 1`）还是 **`[2] SIM2`**（对应 `-Stack 2`）。双卡含 eSIM 时，实体卡常映射到 `SIM2 / Stack 2`。
+   - 开启 **USB 调试**，插线后在手机上点允许。
+   - *注：双击 `一键启动.cmd` 后会自动识别国内卡（`460`）在卡槽 1 还是卡槽 2，一般无需手动查；也可拨 `*#0011#` 核对。*
 
 ### 第一步：首次解开拨号暗码 `*#27663368378#`（通常只需一次）
 
@@ -68,10 +69,13 @@ English version available [here](README.en.md).
 
 手机保持**解锁亮屏**，执行期间（约 1 分钟）**不要触碰屏幕**。
 
-**方式 A：双击 `.cmd`**
-1. 双击 `01-dryrun-probe.cmd`（只读探测，不改设置），确认全程打印 `[OK] 卡槽校验通过` 且无报错。
-2. 双击 `02-apply-5g-sa-vonr.cmd`，选择卡槽（`1` 或 `2`）与是否开 VoNR，输入大写 `YES`，完成后自动重启。
-3. 如需排查为什么停在 4G，可双击 `03-readonly-diag.cmd` 导出自动脱敏后的只读诊断目录 `diag_*`。
+**方式 A：全中文一键菜单（最推荐）**
+直接双击根目录的 **`一键启动.cmd`**，会自动识别手机状态和国内卡所在卡槽：
+- 先按 **`3`** 跑一遍只读探测（不改任何设置），确认通过；
+- 再按 **`1`** 一键恢复 **5G SA + VoNR**（或按 **`2`** 仅恢复 5G SA），输入大写 `YES`，完成后自动重启。
+- 需要排错时按 **`4`** 导出自动脱敏的只读诊断日志；忘记解锁暗码或回滚 VoNR 步骤可按 **`5`** 查看。
+
+*(原独立快捷脚本 `01-dryrun-probe.cmd` / `02-apply-5g-sa-vonr.cmd` / `03-readonly-diag.cmd` 也保留可用。)*
 
 **方式 B：PowerShell 命令行**
 ```powershell

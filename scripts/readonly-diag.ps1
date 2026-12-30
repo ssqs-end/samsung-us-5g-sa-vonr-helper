@@ -7,19 +7,8 @@
 param([string]$Adb = '')
 
 $ErrorActionPreference = 'Continue'
-if (-not $Adb) {
-    $repoRoot = Split-Path $PSScriptRoot -Parent
-    $c = Join-Path $repoRoot 'platform-tools\adb.exe'
-    if (Test-Path -LiteralPath $c) {
-        $Adb = $c
-    } else {
-        $cmd = Get-Command adb -ErrorAction SilentlyContinue
-        if ($cmd) { $Adb = $cmd.Source }
-    }
-}
-if (-not $Adb -or -not (Test-Path -LiteralPath $Adb)) {
-    throw "未找到 adb.exe！请从 Google 官方下载 platform-tools 解压到仓库根目录 platform-tools\ 下，或通过 -Adb 指定路径。"
-}
+. (Join-Path $PSScriptRoot 'ensure-adb.ps1')
+$Adb = Resolve-OrDownloadAdb -CustomAdb $Adb -RepoRoot (Split-Path $PSScriptRoot -Parent)
 
 $out = Join-Path (Split-Path $PSScriptRoot -Parent) ('diag_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
 New-Item -ItemType Directory -Path $out -Force | Out-Null
