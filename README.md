@@ -124,4 +124,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\readonly-diag.ps1
 
 本仓库参考了 [byzosc/s25edge-usa](https://github.com/byzosc/s25edge-usa) 与 [hyh9335/galaxy-nr-tools](https://github.com/hyh9335/galaxy-nr-tools) 的自动化与安全校验思路。
 
-[MIT License](LICENSE)
+[MIT License](LICENSE) · [更新日志 (CHANGELOG)](CHANGELOG.md)

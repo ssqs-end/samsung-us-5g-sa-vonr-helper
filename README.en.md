@@ -122,4 +122,4 @@ When opening an issue, include your model, Android/security patch version, carri
 
 Built on ideas from [byzosc/s25edge-usa](https://github.com/byzosc/s25edge-usa) and [hyh9335/galaxy-nr-tools](https://github.com/hyh9335/galaxy-nr-tools).
 
-[MIT License](LICENSE)
+[MIT License](LICENSE) · [Changelog](CHANGELOG.md)
