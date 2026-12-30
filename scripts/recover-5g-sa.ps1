@@ -148,20 +148,51 @@ function Tap-MenuLabel([string]$Label, [switch]$AllowContains, [int]$WaitMs = 90
 
 function Go-BackViaMenu {
     # 只使用 ServiceMode 右上角菜单里的 Back，绝不按系统返回键
+    # 若当前处于结果终点页（如 please reboot the ue，菜单里没有 Back），返回 $false 由上层重进并重选 Stack
     $nodes = Get-UiNodes
     $more = Find-UniqueNode -Nodes $nodes -Label 'More options' -AllowContains
     if (-not $more) { $more = Find-UniqueNode -Nodes $nodes -Label '更多选项' -AllowContains }
     if (-not $more) { $more = Find-UniqueNode -Nodes $nodes -Label '更多選項' -AllowContains }
-    if (-not $more) { throw "未找到右上角 ⋮ (More options) 按钮，已停止。" }
-    Tap-Node $more '⋮ (More options)' 500
+    if (-not $more) { return $false }
+    Tap-Node $more '⋮ (More options)' 700
     $nodes2 = Get-UiNodes
     $back = Find-UniqueNode -Nodes $nodes2 -Label 'Back'
     if (-not $back) { $back = Find-UniqueNode -Nodes $nodes2 -Label '返回' }
-    if (-not $back) { throw "展开菜单后未找到 Back 按钮，已停止。" }
+    if (-not $back) { return $false }
     Tap-Node $back 'Back' 800
+    return $true
+}
+
+function Enter-Nr5gWithStack([int]$TargetStack) {
+    Open-ServiceModeMain
+    foreach ($step in 'UE SETTING & INFO', 'SETTING', 'PROTOCOL', 'NR5G') {
+        Tap-MenuLabel -Label $step
+    }
+    Write-Host "`n[*] 切换并校验 Stack $TargetStack" -ForegroundColor Cyan
+    Tap-MenuLabel -Label 'Stack Selection'
+    $stackNodes = Get-UiNodes
+    $stackHit = Find-UniqueNode -Nodes $stackNodes -Label "STACK $TargetStack" -AllowContains
+    if (-not $stackHit) {
+        $seen = (Get-AllLabels $stackNodes) -join ' | '
+        throw "未找到 Stack $TargetStack 选项，当前页：$seen"
+    }
+    Tap-Node $stackHit "Stack $TargetStack" 700
+    $afterStack = Get-UiNodes
+    $selected = (Get-AllLabels $afterStack) | Where-Object { $_ -match "SUB\s*$TargetStack\b" }
+    if (-not $selected) {
+        throw "未能确认已选中 SUB $TargetStack，已停止。"
+    }
+    if (-not (Go-BackViaMenu)) {
+        throw "选中 Stack $TargetStack 后未能点 Back 返回。"
+    }
+    Return-ToNr5gConfig -TargetStack $TargetStack -NoReopen
 }
 
 function Return-ToNr5gConfig {
+    param(
+        [int]$TargetStack = 2,
+        [switch]$NoReopen
+    )
     for ($i = 0; $i -lt 8; $i++) {
         $nodes = Get-UiNodes
         if (Find-UniqueNode -Nodes $nodes -Label 'PRUNE STATUS' -AllowContains) {
@@ -179,7 +210,14 @@ function Return-ToNr5gConfig {
         $nUe = Find-UniqueNode -Nodes $nodes -Label 'UE SETTING & INFO'
         if ($nUe) { Tap-Node $nUe 'UE SETTING & INFO' 800; continue }
 
-        Go-BackViaMenu
+        if (-not (Go-BackViaMenu)) {
+            if ($NoReopen) { break }
+            Write-Host "  [提示] 当前页为结果提示页（无 Back 按钮），将自动重进 ServiceMode 并重新锁定 SUB $TargetStack ..." -ForegroundColor Yellow
+            [void](AdbS @('shell', 'am', 'force-stop', 'com.sec.android.RilServiceModeApp') -AllowFail)
+            Start-Sleep -Milliseconds 600
+            Enter-Nr5gWithStack -TargetStack $TargetStack
+            return
+        }
     }
     $finalNodes = Get-UiNodes
     if (-not (Find-UniqueNode -Nodes $finalNodes -Label 'PRUNE STATUS' -AllowContains)) {
@@ -253,10 +291,12 @@ try {
     if ($Apply) {
         Write-Host ""
         Write-Host "即将执行修改（只操作 SUB $Stack，不改 CSC、不清数据、不碰 GCF/RESET/EFS/DELETE）：" -ForegroundColor Yellow
-        Write-Host "  1) SA/NSA Mode Control -> Remove SA permit list"
-        Write-Host "  2) PRUNE STATUS -> Remove NR5G PRUNE（若已 removed 则跳过）"
+        Write-Host "  1) PRUNE STATUS -> Remove NR5G PRUNE（若已 removed 则跳过）"
         if ($EnableVoNR) {
-            Write-Host "  3) NR5G VONR CONTROL -> SUPPORT VONR（若已带 (*) 则跳过）"
+            Write-Host "  2) NR5G VONR CONTROL -> SUPPORT VONR（若已带 (*) 则跳过）"
+            Write-Host "  3) SA/NSA Mode Control -> Remove SA permit list"
+        } else {
+            Write-Host "  2) SA/NSA Mode Control -> Remove SA permit list"
         }
         $ans = Read-Host "确认请手动输入大写 YES"
         if ($ans -cne 'YES') { throw "已取消，未对手机做任何修改。" }
@@ -264,47 +304,11 @@ try {
         Write-Host "模式: DryRun 只读探测（不会点击任何修改项）" -ForegroundColor Green
     }
 
-    # 1. 打开主菜单并进入 NR5G CONFIGURATION
-    Open-ServiceModeMain
-    foreach ($step in 'UE SETTING & INFO', 'SETTING', 'PROTOCOL', 'NR5G') {
-        Tap-MenuLabel -Label $step
-    }
+    # 1. 打开主菜单、进入 NR5G CONFIGURATION 并锁定目标 Stack
+    Enter-Nr5gWithStack -TargetStack $Stack
 
-    # 2. 选择目标 Stack（1 或 2）并校验
-    Write-Host "`n[1] 切换并校验 Stack $Stack" -ForegroundColor Cyan
-    Tap-MenuLabel -Label 'Stack Selection'
-    $stackNodes = Get-UiNodes
-    $stackHit = Find-UniqueNode -Nodes $stackNodes -Label "STACK $Stack" -AllowContains
-    if (-not $stackHit) {
-        $seen = (Get-AllLabels $stackNodes) -join ' | '
-        throw "未找到 Stack $Stack 选项，当前页：$seen"
-    }
-    Tap-Node $stackHit "Stack $Stack" 700
-    $afterStack = Get-UiNodes
-    $selected = (Get-AllLabels $afterStack) | Where-Object { $_ -match "SUB\s*$Stack\b" }
-    if (-not $selected) {
-        throw "未能确认已选中 SUB $Stack，已停止。"
-    }
-    Go-BackViaMenu
-    Return-ToNr5gConfig
-
-    # 3. SA/NSA Mode Control -> Remove SA permit list
-    Write-Host "`n[2] 检查 SA/NSA Mode Control" -ForegroundColor Cyan
-    Tap-MenuLabel -Label 'SA/NSA Mode Control'
-    $saNodes = Get-UiNodes
-    Assert-ActiveStack $saNodes $Stack
-    $rmSa = Find-UniqueNode -Nodes $saNodes -Label 'Remove SA permit list'
-    if (-not $rmSa) { throw "未找到 'Remove SA permit list'。" }
-    if ($Apply) {
-        Tap-Node $rmSa 'Remove SA permit list' 1000
-    } else {
-        Write-Host "  [DryRun] 已定位到 'Remove SA permit list'（未点击）" -ForegroundColor Green
-    }
-    Go-BackViaMenu
-    Return-ToNr5gConfig
-
-    # 4. PRUNE STATUS -> Remove NR5G PRUNE（如未移除）
-    Write-Host "`n[3] 检查 PRUNE STATUS" -ForegroundColor Cyan
+    # 2. PRUNE STATUS -> Remove NR5G PRUNE（如未移除）
+    Write-Host "`n[1] 检查 PRUNE STATUS" -ForegroundColor Cyan
     Tap-MenuLabel -Label 'PRUNE STATUS'
     $prNodes = Get-UiNodes
     Assert-ActiveStack $prNodes $Stack
@@ -320,12 +324,11 @@ try {
             Write-Host "  [DryRun] 已定位到 'Remove NR5G PRUNE'（未点击）" -ForegroundColor Green
         }
     }
-    Go-BackViaMenu
-    Return-ToNr5gConfig
+    Return-ToNr5gConfig -TargetStack $Stack
 
-    # 5. 可选：NR5G VONR CONTROL -> SUPPORT VONR
+    # 3. 可选：NR5G VONR CONTROL -> SUPPORT VONR
     if ($EnableVoNR) {
-        Write-Host "`n[4] 检查 NR5G VONR CONTROL" -ForegroundColor Cyan
+        Write-Host "`n[2] 检查 NR5G VONR CONTROL" -ForegroundColor Cyan
         Tap-MenuLabel -Label 'NEXT PAGE' -AllowContains
         $vNodes = Get-UiNodes
         $vonrMenu = Find-UniqueNode -Nodes $vNodes -Label 'VONR CONTROL' -AllowContains
@@ -353,6 +356,20 @@ try {
                 Write-Host "  [DryRun] 已定位到 'SUPPORT VONR'（未点击）" -ForegroundColor Green
             }
         }
+        Return-ToNr5gConfig -TargetStack $Stack
+    }
+
+    # 4. SA/NSA Mode Control -> Remove SA permit list（放最后，因为点完会停在 please reboot the ue 提示页）
+    Write-Host "`n[3] 检查 SA/NSA Mode Control" -ForegroundColor Cyan
+    Tap-MenuLabel -Label 'SA/NSA Mode Control'
+    $saNodes = Get-UiNodes
+    Assert-ActiveStack $saNodes $Stack
+    $rmSa = Find-UniqueNode -Nodes $saNodes -Label 'Remove SA permit list'
+    if (-not $rmSa) { throw "未找到 'Remove SA permit list'。" }
+    if ($Apply) {
+        Tap-Node $rmSa 'Remove SA permit list' 1000
+    } else {
+        Write-Host "  [DryRun] 已定位到 'Remove SA permit list'（未点击）" -ForegroundColor Green
     }
 
     Write-Host "`n全部完成！" -ForegroundColor Green

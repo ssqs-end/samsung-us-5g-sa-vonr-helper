@@ -13,8 +13,19 @@ function Show-Banner {
     Write-Host "================================================================" -ForegroundColor Cyan
 }
 
+function Invoke-AdbSafe([string]$Adb, [string[]]$ArgsList) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $raw = & $Adb @ArgsList 2>&1
+        return ($raw | Out-String)
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Get-DeviceSummary([string]$Adb) {
-    $out = (& $Adb devices 2>&1 | Out-String)
+    $out = Invoke-AdbSafe $Adb @('devices')
     $lines = @($out -split "`r?`n")
     $unauth = @($lines | Where-Object { $_ -match '^\S+\s+unauthorized$' })
     if ($unauth.Count -gt 0) {
@@ -28,7 +39,7 @@ function Get-DeviceSummary([string]$Adb) {
         return [pscustomobject]@{ State = 'multiple'; Count = $devs.Count }
     }
     $serial = ($devs[0] -split '\s+')[0].Trim()
-    function Prop($k) { (& $Adb -s $serial shell getprop $k 2>$null | Out-String).Trim() }
+    function Prop($k) { (Invoke-AdbSafe $Adb @('-s', $serial, 'shell', 'getprop', $k)).Trim() }
 
     $model = Prop 'ro.product.model'
     $rel   = Prop 'ro.build.version.release'
@@ -98,7 +109,6 @@ function Show-UnlockGuide {
 }
 
 try {
-    Show-Banner
     $adb = Resolve-OrDownloadAdb -RepoRoot $repoRoot
 
     while ($true) {
@@ -143,7 +153,9 @@ try {
         Write-Host "  [0] 退出"
         Write-Host ""
 
-        $choice = (Read-Host "请输入编号并回车").Trim().ToUpperInvariant()
+        $rawChoice = Read-Host "请输入编号并回车"
+        if ($null -eq $rawChoice) { break }
+        $choice = $rawChoice.Trim().ToUpperInvariant()
         if ($choice -eq '0') { break }
         if ($choice -eq 'R' -or $choice -eq '') { continue }
         if ($choice -eq '5') {
