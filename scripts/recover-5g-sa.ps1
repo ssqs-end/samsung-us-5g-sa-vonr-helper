@@ -188,6 +188,11 @@ function Enter-Nr5gWithStack([int]$TargetStack) {
     Return-ToNr5gConfig -TargetStack $TargetStack -NoReopen
 }
 
+function Test-IsNr5gConfigPage([object[]]$Nodes) {
+    return ($null -ne (Find-UniqueNode -Nodes $Nodes -Label 'NR5G CONFIGURATION')) -and
+           ($null -ne (Find-UniqueNode -Nodes $Nodes -Label 'PRUNE STATUS'))
+}
+
 function Return-ToNr5gConfig {
     param(
         [int]$TargetStack = 2,
@@ -195,7 +200,7 @@ function Return-ToNr5gConfig {
     )
     for ($i = 0; $i -lt 8; $i++) {
         $nodes = Get-UiNodes
-        if (Find-UniqueNode -Nodes $nodes -Label 'PRUNE STATUS' -AllowContains) {
+        if (Test-IsNr5gConfigPage $nodes) {
             return
         }
         $nNr = Find-UniqueNode -Nodes $nodes -Label 'NR5G'
@@ -220,7 +225,7 @@ function Return-ToNr5gConfig {
         }
     }
     $finalNodes = Get-UiNodes
-    if (-not (Find-UniqueNode -Nodes $finalNodes -Label 'PRUNE STATUS' -AllowContains)) {
+    if (-not (Test-IsNr5gConfigPage $finalNodes)) {
         $seen = (Get-AllLabels $finalNodes | Select-Object -First 20) -join ' | '
         throw "未能回到 NR5G CONFIGURATION 页面，已停止。当前页：$seen"
     }
@@ -239,7 +244,7 @@ function Assert-ActiveStack([object[]]$Nodes, [int]$ExpectedStack) {
 function Open-ServiceModeMain {
     if ((Get-ForegroundText) -match 'RilServiceModeApp|servicemodeapp') {
         $n = Get-UiNodes
-        if (Find-UniqueNode -Nodes $n -Label 'UE SETTING & INFO' -AllowContains) {
+        if (Find-UniqueNode -Nodes $n -Label 'UE SETTING & INFO') {
             return
         }
         Write-Host "检测到 ServiceMode 停在子页面，先重启该诊断界面..."

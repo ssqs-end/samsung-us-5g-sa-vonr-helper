@@ -1,5 +1,6 @@
 ﻿# 美版三星 Galaxy (U/U1) 5G SA + VoNR 全中文一键交互启动器
 $ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $Host.UI.RawUI.WindowTitle = '美版三星 5G SA + VoNR 一键工具'
 
 $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -49,11 +50,17 @@ function Get-DeviceSummary([string]$Adb) {
     $simNums  = (Prop 'gsm.sim.operator.numeric') -split ','
     $simNames = (Prop 'gsm.sim.operator.alpha') -split ','
 
+    $cnMap = @{
+        '46000'='中国移动'; '46002'='中国移动'; '46004'='中国移动'; '46007'='中国移动'; '46008'='中国移动'
+        '46001'='中国联通'; '46006'='中国联通'; '46009'='中国联通'
+        '46003'='中国电信'; '46005'='中国电信'; '46011'='中国电信'
+        '46015'='中国广电'
+    }
     $suggestedStack = $null
     $cnInfo = @()
     for ($i = 0; $i -lt $simNums.Count; $i++) {
         $num = $simNums[$i].Trim()
-        $nm  = if ($i -lt $simNames.Count) { $simNames[$i].Trim() } else { '' }
+        $nm  = if ($cnMap.ContainsKey($num)) { $cnMap[$num] } elseif ($i -lt $simNames.Count) { $simNames[$i].Trim() } else { '' }
         $slot = $i + 1
         if ($num -match '^460') {
             if (-not $suggestedStack) { $suggestedStack = $slot }
